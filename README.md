@@ -9,4 +9,4 @@ npm run typecheck
 npm run build          # → dist/
 ```
 Docker: `docker build -t cas-admin .` (tĩnh + Caddy, dùng cùng `cas-api/deploy/docker-compose.yml`).
-Tài liệu: `docs/02-admin-cms-spec.md` (đặc tả), `docs/05-huong-dan-su-dung-admin.md` (hướng dẫn sử dụng). Đăng nhập lần đầu bằng `superadmin` (mật khẩu tạm do `npm run seed` ở cas-api) → bắt buộc đổi mật khẩu.
+Tài liệu: `docs/02-admin-cms-spec.md` (đặc tả), `docs/05-huong-dan-su-dung-admin.md` (hướng dẫn sử dụng). Đăng nhập lần đầu bằng `superadmin` (dev: `123456`, do `npm run seed` ở cas-api tạo) → bắt buộc đổi mật khẩu.
