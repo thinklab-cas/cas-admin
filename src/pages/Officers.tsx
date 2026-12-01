@@ -31,12 +31,34 @@ const PRECISION_NOTE: Record<string, string> = { street: 'chỉ tới tên đư�
 /** Số nhà admin đã gõ ở đầu địa chỉ (vd. "số 10 ...", "25/3 ..."). */
 const houseNo = (q: string) => /^\s*(?:số\s+)?(\d+[a-zA-Z]?(?:\/\d+[a-zA-Z]?)*)\s*[,\s]/i.exec(q)?.[1];
 
+let reverseSeq = 0;
+const norm = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+/**
+ * Admin kéo/bấm ghim → đồng bộ ô “Địa chỉ” theo vị trí mới (reverse geocode).
+ * Giữ số nhà đã gõ nếu địa chỉ mới vẫn cùng tên đường; không tra được thì giữ nguyên địa chỉ đang gõ.
+ */
+async function syncAddressFromPin(form: FormInstance, lat: number, lng: number) {
+  const mine = ++reverseSeq;
+  form.setFieldsValue({ addressSyncing: true });
+  try {
+    const r = await api<{ found: boolean; displayName?: string; precision?: string }>(`/admin/geocode/reverse?lat=${lat}&lng=${lng}`);
+    if (mine !== reverseSeq) return; // ghim đã bị kéo tiếp
+    if (!r.found || !r.displayName) { message.info('Không tra được địa chỉ tại ghim này — giữ nguyên địa chỉ đã nhập. Anh/chị có thể sửa tay.'); return; }
+    const cur = String(form.getFieldValue('address') ?? '');
+    const n = houseNo(cur);
+    const street = r.displayName.split(',')[0] ?? '';
+    const keepNo = n && r.precision !== 'house' && street.length > 2 && norm(cur).includes(norm(street));
+    const addr = keepNo ? `Số ${n}, ${r.displayName}` : r.displayName;
+    form.setFieldsValue({ address: addr, addressSearched: addr });
+    form.setFields([{ name: 'address', errors: [] }]);
+  } catch { /* giữ nguyên địa chỉ */ } finally { if (mine === reverseSeq) form.setFieldsValue({ addressSyncing: false }); }
+}
+
 /**
  * Ô địa chỉ có gợi ý khi gõ (như Google Maps): gõ ≥3 ký tự → danh sách gợi ý → chọn thì ghim hiện lên bản đồ.
  * Enter/rời ô mà chưa chọn gợi ý → dò địa chỉ như đã gõ. Mọi thay đổi đều phải xác nhận lại vị trí.
  */
 function AddressInput({ form, center, id, value, onChange }: { form: FormInstance; center: [number, number]; id?: string; value?: string; onChange?: (v: string) => void }) {
-  const searched = useRef(value ?? '');
   const [opts, setOpts] = useState<Suggestion[]>([]);
   const [busy, setBusy] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
@@ -59,7 +81,7 @@ function AddressInput({ form, center, id, value, onChange }: { form: FormInstanc
     const n = houseNo(typed);
     // Gợi ý chỉ tới tên đường mà admin đã gõ số nhà → giữ số nhà trong địa chỉ lưu.
     const label = n && s.precision !== 'house' && !s.displayName.startsWith(n) ? `Số ${n}, ${s.displayName}` : s.displayName;
-    searched.current = label;
+    form.setFieldsValue({ addressSearched: label });
     onChange?.(label);
     form.setFields([{ name: 'location', errors: [] }]);
     form.setFieldsValue({ address: label, locationNotFound: false, lat: round(s.lat), lng: round(s.lng), geocodeStatus: 'OK', locationConfirmed: false, locationLabel: s.displayName + (s.precision && PRECISION_NOTE[s.precision] ? ` — ${PRECISION_NOTE[s.precision]}` : '') });
@@ -67,8 +89,8 @@ function AddressInput({ form, center, id, value, onChange }: { form: FormInstanc
   };
   const run = async () => {
     const v = (value ?? '').trim();
-    if (v.length < 3 || v === searched.current) return;
-    searched.current = v;
+    if (v.length < 3 || v === (form.getFieldValue('addressSearched') ?? '').trim()) return;
+    form.setFieldsValue({ addressSearched: v });
     await locate(form, v);
   };
   return (
@@ -91,6 +113,7 @@ function LocationBlock({ form, center }: { form: FormInstance; center: [number, 
   const st = form.getFieldValue('geocodeStatus');
   const label = form.getFieldValue('locationLabel');
   const notFound = !!form.getFieldValue('locationNotFound');
+  const syncing = !!form.getFieldValue('addressSyncing');
   const has = lat != null && lng != null;
   return (
     <div>
@@ -102,9 +125,10 @@ function LocationBlock({ form, center }: { form: FormInstance; center: [number, 
       </Space>
       <Alert style={{ marginBottom: 8 }} type="info" showIcon
         message="Tìm không ra địa chỉ trong ô nhập?"
-        description={<>Anh/chị có thể <b>tự đánh dấu vị trí bằng tay</b>: phóng to và kéo bản đồ tới đúng khu vực, rồi <b>kéo biểu tượng ghim</b> (hoặc <b>bấm</b> vào bản đồ) đến đúng chỗ. Sau đó bấm “Xác nhận vị trí này”.</>} />
+        description={<>Anh/chị có thể <b>tự đánh dấu vị trí bằng tay</b>: phóng to và kéo bản đồ tới đúng khu vực, rồi <b>kéo biểu tượng ghim</b> (hoặc <b>bấm</b> vào bản đồ) đến đúng chỗ — ô “Địa chỉ” phía trên sẽ <b>tự cập nhật theo vị trí ghim</b> (anh/chị vẫn sửa tay được). Sau đó bấm “Xác nhận vị trí này”.</>} />
+      {syncing ? <p className="hint" style={{ margin: '0 0 6px' }}>Đang cập nhật ô “Địa chỉ” theo vị trí ghim…</p> : null}
       <MapPicker lat={lat} lng={lng} center={center}
-        onChange={(a, b) => { form.setFields([{ name: 'location', errors: [] }]); form.setFieldsValue({ lat: round(a), lng: round(b), geocodeStatus: 'MANUAL', locationConfirmed: false, locationNotFound: false }); }} />
+        onChange={(a, b) => { form.setFields([{ name: 'location', errors: [] }]); form.setFieldsValue({ lat: round(a), lng: round(b), geocodeStatus: 'MANUAL', locationConfirmed: false, locationNotFound: false }); void syncAddressFromPin(form, round(a), round(b)); }} />
       {notFound && !confirmed ? <Alert style={{ marginTop: 8 }} type="warning" showIcon message="Không tìm thấy địa chỉ này — hãy tự chọn vị trí trên bản đồ"
           description={<>Phóng to và kéo bản đồ tới đúng khu vực, <b>bấm vào đúng vị trí</b> để đặt ghim (kéo ghim để chỉnh), rồi bấm “Xác nhận vị trí này”. Địa chỉ gõ ở trên vẫn được lưu như đã nhập.{has ? ' Ghim hiện tại là vị trí cũ, chưa xác nhận.' : ''}</>} />
         : !has ? <Alert style={{ marginTop: 8 }} type="info" showIcon message="Chưa có vị trí" description="Gõ địa chỉ và chọn một gợi ý. Nếu không có gợi ý phù hợp, anh/chị có thể bấm trực tiếp lên bản đồ để đặt ghim." />
@@ -122,8 +146,8 @@ export function Officers() {
     <CrudPage
       resource="officers" title="Cảnh sát khu vực" modalWidth={820}
       hint="Quy trình: nhập thông tin và địa chỉ (chọn gợi ý, hoặc tự bấm lên bản đồ nếu không có gợi ý) → kiểm tra/chỉnh ghim → bấm “Xác nhận vị trí này” → bấm “Lưu”. Chỉ khi xác nhận vị trí mới được ghi nhận. Số điện thoại là số người dân sẽ gọi."
-      afterLoad={(r) => ({ ...r, hamletIds: (r.hamlets ?? []).map((h: any) => h.id), locationConfirmed: r.lat != null && r.lng != null, locationLabel: '', locationNotFound: false })}
-      beforeSubmit={(v) => ({ ...v, hamlets: undefined, locationLabel: undefined, locationNotFound: undefined })}
+      afterLoad={(r) => ({ ...r, hamletIds: (r.hamlets ?? []).map((h: any) => h.id), locationConfirmed: r.lat != null && r.lng != null, locationLabel: '', locationNotFound: false, addressSearched: r.address ?? '' })}
+      beforeSubmit={(v) => ({ ...v, hamlets: undefined, locationLabel: undefined, locationNotFound: undefined, addressSearched: undefined, addressSyncing: undefined })}
       fields={[
         { name: 'fullName', label: 'Họ và tên', required: true },
         { name: 'rank', label: 'Cấp bậc', placeholder: 'Ví dụ: Thiếu tá', width: 100 },
