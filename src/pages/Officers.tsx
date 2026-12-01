@@ -1,7 +1,7 @@
 import { CheckCircleFilled, EnvironmentOutlined, EditOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Form, Input, Space, Tag, message, type FormInstance } from 'antd';
-import { useRef } from 'react';
+import { Alert, AutoComplete, Button, Form, Input, Space, Tag, message, type FormInstance } from 'antd';
+import { useRef, useState } from 'react';
 import { api, showError } from '../api';
 import { CrudPage } from '../components/CrudPage';
 import { MapPicker } from '../components/MapPicker';
@@ -16,7 +16,7 @@ async function locate(form: FormInstance, address: string | undefined) {
   try {
     const r = await api<any>('/admin/geocode', { method: 'POST', body: { query: address } });
     if (r.found) {
-      form.setFieldsValue({ lat: round(r.lat), lng: round(r.lng), geocodeStatus: 'OK', locationConfirmed: false, locationLabel: r.displayName });
+      form.setFieldsValue({ lat: round(r.lat), lng: round(r.lng), geocodeStatus: 'OK', locationConfirmed: false, locationLabel: r.displayName + (r.precision && PRECISION_NOTE[r.precision] ? ` — ${PRECISION_NOTE[r.precision]}` : '') });
       message.info('Đã định vị địa chỉ trên bản đồ. Hãy kiểm tra ghim rồi bấm “Xác nhận vị trí”.');
     } else {
       form.setFieldsValue({ lat: null, lng: null, geocodeStatus: 'FAILED', locationConfirmed: false, locationLabel: '' });
@@ -25,9 +25,45 @@ async function locate(form: FormInstance, address: string | undefined) {
   } catch (e) { showError(e); }
 }
 
-/** Ô địa chỉ: nhập xong (Enter hoặc rời ô) thì tự dò vị trí lên bản đồ. Sửa địa chỉ → phải xác nhận lại. */
-function AddressInput({ form, id, value, onChange }: { form: FormInstance; id?: string; value?: string; onChange?: (v: string) => void }) {
+interface Suggestion { lat: number; lng: number; displayName: string; precision?: 'house' | 'street' | 'area' }
+const PRECISION_NOTE: Record<string, string> = { street: 'chỉ tới tên đường — hãy kéo ghim đến đúng số nhà', area: 'chỉ tới khu vực — hãy kéo ghim đến đúng chỗ' };
+/** Số nhà admin đã gõ ở đầu địa chỉ (vd. "số 10 ...", "25/3 ..."). */
+const houseNo = (q: string) => /^\s*(?:số\s+)?(\d+[a-zA-Z]?(?:\/\d+[a-zA-Z]?)*)\s*[,\s]/i.exec(q)?.[1];
+
+/**
+ * Ô địa chỉ có gợi ý khi gõ (như Google Maps): gõ ≥3 ký tự → danh sách gợi ý → chọn thì ghim hiện lên bản đồ.
+ * Enter/rời ô mà chưa chọn gợi ý → dò địa chỉ như đã gõ. Mọi thay đổi đều phải xác nhận lại vị trí.
+ */
+function AddressInput({ form, center, id, value, onChange }: { form: FormInstance; center: [number, number]; id?: string; value?: string; onChange?: (v: string) => void }) {
   const searched = useRef(value ?? '');
+  const [opts, setOpts] = useState<Suggestion[]>([]);
+  const [busy, setBusy] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const seq = useRef(0);
+
+  const fetchSuggest = (q: string) => {
+    clearTimeout(timer.current);
+    if (q.trim().length < 3) { setOpts([]); return; }
+    timer.current = setTimeout(async () => {
+      const mine = ++seq.current;
+      setBusy(true);
+      try {
+        const r = await api<{ items: Suggestion[] }>(`/admin/geocode/suggest?q=${encodeURIComponent(q)}&lat=${center[0]}&lng=${center[1]}`);
+        if (mine === seq.current) setOpts(r.items);
+      } catch { if (mine === seq.current) setOpts([]); } finally { if (mine === seq.current) setBusy(false); }
+    }, 350);
+  };
+  const pick = (s: Suggestion) => {
+    const typed = value ?? '';
+    const n = houseNo(typed);
+    // Gợi ý chỉ tới tên đường mà admin đã gõ số nhà → giữ số nhà trong địa chỉ lưu.
+    const label = n && s.precision !== 'house' && !s.displayName.startsWith(n) ? `Số ${n}, ${s.displayName}` : s.displayName;
+    searched.current = label;
+    onChange?.(label);
+    form.setFields([{ name: 'location', errors: [] }]);
+    form.setFieldsValue({ address: label, lat: round(s.lat), lng: round(s.lng), geocodeStatus: 'OK', locationConfirmed: false, locationLabel: s.displayName + (s.precision && PRECISION_NOTE[s.precision] ? ` — ${PRECISION_NOTE[s.precision]}` : '') });
+    setOpts([]);
+  };
   const run = async () => {
     const v = (value ?? '').trim();
     if (v.length < 3 || v === searched.current) return;
@@ -35,9 +71,14 @@ function AddressInput({ form, id, value, onChange }: { form: FormInstance; id?: 
     await locate(form, v);
   };
   return (
-    <Input id={id} value={value} placeholder="Ví dụ: 10 Lương Thế Vinh, Hạc Thành, Thanh Hóa" maxLength={300} allowClear
-      onChange={(e) => { onChange?.(e.target.value); form.setFieldsValue({ locationConfirmed: false }); }}
-      onPressEnter={(e) => { e.preventDefault(); void run(); }} onBlur={() => void run()} />
+    <AutoComplete id={id} value={value} style={{ width: '100%' }} allowClear defaultActiveFirstOption={false} notFoundContent={busy ? 'Đang tìm…' : null}
+      options={opts.map((o, i) => ({ value: `sug#${i}`, label: <div><EnvironmentOutlined /> {o.displayName}{o.precision && o.precision !== 'house' ? <span style={{ color: '#8c8c8c' }}> · {o.precision === 'street' ? 'đường' : 'khu vực'}</span> : null}</div> }))}
+      onSelect={(k: string) => { const s = opts[Number(k.replace('sug#', ''))]; if (s) pick(s); }}
+      onChange={(v: string) => { if (String(v).startsWith('sug#')) return; onChange?.(v); form.setFieldsValue({ locationConfirmed: false }); fetchSuggest(v); }}
+      onInputKeyDown={(e) => { if (e.key === 'Enter' && opts.length === 0) { e.preventDefault(); void run(); } }}
+      onBlur={() => void run()}>
+      <Input placeholder="Gõ để tìm, ví dụ: 10 Lương Thế Vinh, Hạc Thành, Thanh Hóa" />
+    </AutoComplete>
   );
 }
 
@@ -85,8 +126,8 @@ export function Officers() {
         { name: 'hamletIds', label: 'Tổ dân cư phụ trách', type: 'select', multiple: true, inTable: false, optionsFrom: { resource: 'hamlets' } },
         { name: 'areaNote', label: 'Địa bàn phụ trách (mô tả)', inTable: false },
         { name: 'address', label: 'Địa chỉ làm việc / địa chỉ để định vị', inTable: false, type: 'custom', required: true,
-          help: 'Nhập xong bấm Enter hoặc rời khỏi ô: hệ thống tự tìm vị trí trên bản đồ bên dưới.',
-          custom: (form) => <AddressInput form={form} /> },
+          help: 'Gõ địa chỉ và chọn một gợi ý (hoặc bấm Enter): ghim sẽ hiện trên bản đồ bên dưới để anh/chị kiểm tra.',
+          custom: (form) => <AddressInput form={form} center={center} /> },
         { name: 'location', label: 'Vị trí trên bản đồ (phải xác nhận mới lưu được)', type: 'custom', inTable: false,
           rules: (form) => [{ validator: async () => {
             const has = form.getFieldValue('lat') != null && form.getFieldValue('lng') != null;
