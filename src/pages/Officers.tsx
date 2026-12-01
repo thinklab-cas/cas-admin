@@ -100,6 +100,9 @@ function LocationBlock({ form, center }: { form: FormInstance; center: [number, 
         {has && confirmed ? <Button icon={<EditOutlined />} onClick={() => { form.setFieldsValue({ locationConfirmed: false }); }}>Chỉnh lại vị trí</Button> : null}
         {st ? <Tag color={statusTag[st]?.[0]}>{statusTag[st]?.[1]}</Tag> : null}
       </Space>
+      <Alert style={{ marginBottom: 8 }} type="info" showIcon
+        message="Tìm không ra địa chỉ trong ô nhập?"
+        description={<>Anh/chị có thể <b>tự đánh dấu vị trí bằng tay</b>: phóng to và kéo bản đồ tới đúng khu vực, rồi <b>kéo biểu tượng ghim</b> (hoặc <b>bấm</b> vào bản đồ) đến đúng chỗ. Sau đó bấm “Xác nhận vị trí này”.</>} />
       <MapPicker lat={lat} lng={lng} center={center}
         onChange={(a, b) => { form.setFields([{ name: 'location', errors: [] }]); form.setFieldsValue({ lat: round(a), lng: round(b), geocodeStatus: 'MANUAL', locationConfirmed: false, locationNotFound: false }); }} />
       {notFound && !confirmed ? <Alert style={{ marginTop: 8 }} type="warning" showIcon message="Không tìm thấy địa chỉ này — hãy tự chọn vị trí trên bản đồ"
