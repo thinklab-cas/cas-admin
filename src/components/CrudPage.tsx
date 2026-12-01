@@ -1,6 +1,7 @@
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, DatePicker, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, message, type FormInstance } from 'antd';
+import type { Rule } from 'antd/es/form';
 import dayjs from 'dayjs';
 import { useState, type ReactNode } from 'react';
 import { ApiError, api, assetUrl, showError } from '../api';
@@ -13,6 +14,7 @@ export interface Field {
   required?: boolean; help?: string; placeholder?: string; options?: { label: string; value: string | number }[];
   optionsFrom?: { resource: string; labelKey?: string };
   tableRender?: (v: any, row: any) => ReactNode; inTable?: boolean; width?: number;
+  rules?: (form: FormInstance) => Rule[];
   custom?: (form: FormInstance) => ReactNode; hidden?: (v: any) => boolean; multiple?: boolean; tableOnly?: boolean;
 }
 export interface CrudProps {
@@ -114,8 +116,8 @@ export function CrudPage(p: CrudProps) {
           {p.fields.filter((f) => !f.tableOnly).map((f) => (
             <Form.Item key={f.name} noStyle shouldUpdate={(a, b) => a[f.name] !== b[f.name] || !!f.hidden}>
               {({ getFieldsValue }) => f.hidden?.(getFieldsValue(true)) ? null : (
-                <Form.Item name={f.name} label={f.label} extra={f.help} valuePropName={f.type === 'switch' ? 'checked' : 'value'}
-                  rules={f.required ? [{ required: true, message: `Vui lòng nhập ${f.label.toLowerCase()}` }] : undefined}>
+                <Form.Item name={f.name} label={f.label} extra={f.help} required={f.required || !!f.rules} valuePropName={f.type === 'switch' ? 'checked' : 'value'}
+                  rules={[...(f.required ? [{ required: true, message: `Vui lòng nhập ${f.label.toLowerCase()}` }] : []), ...(f.rules?.(form) ?? [])]}>
                   {f.type === 'textarea' ? <Input.TextArea rows={4} showCount maxLength={5000} placeholder={f.placeholder} />
                     : f.type === 'number' ? <InputNumber min={0} style={{ width: 160 }} />
                     : f.type === 'switch' ? <Switch checkedChildren="Bật" unCheckedChildren="Tắt" />
