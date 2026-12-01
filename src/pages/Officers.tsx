@@ -16,11 +16,12 @@ async function locate(form: FormInstance, address: string | undefined) {
   try {
     const r = await api<any>('/admin/geocode', { method: 'POST', body: { query: address } });
     if (r.found) {
-      form.setFieldsValue({ lat: round(r.lat), lng: round(r.lng), geocodeStatus: 'OK', locationConfirmed: false, locationLabel: r.displayName + (r.precision && PRECISION_NOTE[r.precision] ? ` — ${PRECISION_NOTE[r.precision]}` : '') });
+      form.setFieldsValue({ locationNotFound: false, lat: round(r.lat), lng: round(r.lng), geocodeStatus: 'OK', locationConfirmed: false, locationLabel: r.displayName + (r.precision && PRECISION_NOTE[r.precision] ? ` — ${PRECISION_NOTE[r.precision]}` : '') });
       message.info('Đã định vị địa chỉ trên bản đồ. Hãy kiểm tra ghim rồi bấm “Xác nhận vị trí”.');
     } else {
-      form.setFieldsValue({ lat: null, lng: null, geocodeStatus: 'FAILED', locationConfirmed: false, locationLabel: '' });
-      message.warning(r.message);
+      // Không tìm thấy: KHÔNG chặn — admin tự bấm lên bản đồ để đặt ghim. Ghim cũ (nếu có) giữ nguyên nhưng phải xác nhận lại.
+      form.setFieldsValue({ geocodeStatus: form.getFieldValue('lat') != null ? 'MANUAL' : 'FAILED', locationConfirmed: false, locationLabel: '', locationNotFound: true });
+      message.warning('Không tìm thấy địa chỉ này. Anh/chị hãy bấm trực tiếp lên bản đồ để đặt ghim đúng vị trí.');
     }
   } catch (e) { showError(e); }
 }
@@ -61,7 +62,7 @@ function AddressInput({ form, center, id, value, onChange }: { form: FormInstanc
     searched.current = label;
     onChange?.(label);
     form.setFields([{ name: 'location', errors: [] }]);
-    form.setFieldsValue({ address: label, lat: round(s.lat), lng: round(s.lng), geocodeStatus: 'OK', locationConfirmed: false, locationLabel: s.displayName + (s.precision && PRECISION_NOTE[s.precision] ? ` — ${PRECISION_NOTE[s.precision]}` : '') });
+    form.setFieldsValue({ address: label, locationNotFound: false, lat: round(s.lat), lng: round(s.lng), geocodeStatus: 'OK', locationConfirmed: false, locationLabel: s.displayName + (s.precision && PRECISION_NOTE[s.precision] ? ` — ${PRECISION_NOTE[s.precision]}` : '') });
     setOpts([]);
   };
   const run = async () => {
@@ -71,7 +72,7 @@ function AddressInput({ form, center, id, value, onChange }: { form: FormInstanc
     await locate(form, v);
   };
   return (
-    <AutoComplete id={id} value={value} style={{ width: '100%' }} allowClear defaultActiveFirstOption={false} notFoundContent={busy ? 'Đang tìm…' : null}
+    <AutoComplete id={id} value={value} style={{ width: '100%' }} allowClear defaultActiveFirstOption={false} notFoundContent={busy ? 'Đang tìm…' : (value ?? '').trim().length >= 3 ? <span style={{ color: '#8c8c8c' }}>Không có gợi ý. Bấm Enter để dò lại, hoặc bấm thẳng lên bản đồ để tự chọn vị trí.</span> : null}
       options={opts.map((o, i) => ({ value: `sug#${i}`, label: <div><EnvironmentOutlined /> {o.displayName}{o.precision && o.precision !== 'house' ? <span style={{ color: '#8c8c8c' }}> · {o.precision === 'street' ? 'đường' : 'khu vực'}</span> : null}</div> }))}
       onSelect={(k: string) => { const s = opts[Number(k.replace('sug#', ''))]; if (s) pick(s); }}
       onChange={(v: string) => { if (String(v).startsWith('sug#')) return; onChange?.(v); form.setFieldsValue({ locationConfirmed: false }); fetchSuggest(v); }}
@@ -89,6 +90,7 @@ function LocationBlock({ form, center }: { form: FormInstance; center: [number, 
   const confirmed = !!form.getFieldValue('locationConfirmed');
   const st = form.getFieldValue('geocodeStatus');
   const label = form.getFieldValue('locationLabel');
+  const notFound = !!form.getFieldValue('locationNotFound');
   const has = lat != null && lng != null;
   return (
     <div>
@@ -99,8 +101,10 @@ function LocationBlock({ form, center }: { form: FormInstance; center: [number, 
         {st ? <Tag color={statusTag[st]?.[0]}>{statusTag[st]?.[1]}</Tag> : null}
       </Space>
       <MapPicker lat={lat} lng={lng} center={center}
-        onChange={(a, b) => { form.setFields([{ name: 'location', errors: [] }]); form.setFieldsValue({ lat: round(a), lng: round(b), geocodeStatus: 'MANUAL', locationConfirmed: false }); }} />
-      {!has ? <Alert style={{ marginTop: 8 }} type="info" showIcon message="Chưa có vị trí — nhập địa chỉ ở trên, hệ thống sẽ tự định vị lên bản đồ để anh/chị kiểm tra và xác nhận." />
+        onChange={(a, b) => { form.setFields([{ name: 'location', errors: [] }]); form.setFieldsValue({ lat: round(a), lng: round(b), geocodeStatus: 'MANUAL', locationConfirmed: false, locationNotFound: false }); }} />
+      {notFound && !confirmed ? <Alert style={{ marginTop: 8 }} type="warning" showIcon message="Không tìm thấy địa chỉ này — hãy tự chọn vị trí trên bản đồ"
+          description={<>Phóng to và kéo bản đồ tới đúng khu vực, <b>bấm vào đúng vị trí</b> để đặt ghim (kéo ghim để chỉnh), rồi bấm “Xác nhận vị trí này”. Địa chỉ gõ ở trên vẫn được lưu như đã nhập.{has ? ' Ghim hiện tại là vị trí cũ, chưa xác nhận.' : ''}</>} />
+        : !has ? <Alert style={{ marginTop: 8 }} type="info" showIcon message="Chưa có vị trí" description="Gõ địa chỉ và chọn một gợi ý. Nếu không có gợi ý phù hợp, anh/chị có thể bấm trực tiếp lên bản đồ để đặt ghim." />
         : confirmed ? <Alert style={{ marginTop: 8 }} type="success" showIcon message={`Đã xác nhận vị trí (${lat}, ${lng}). Bấm “Lưu” để ghi nhận.`} />
         : <Alert style={{ marginTop: 8 }} type="warning" showIcon message="Vị trí CHƯA được xác nhận"
             description={<>{label ? <div>Hệ thống tìm thấy: {label}</div> : null}Kiểm tra ghim trên bản đồ (bấm vào bản đồ hoặc kéo ghim nếu chưa đúng), rồi bấm “Xác nhận vị trí này”. Chưa xác nhận thì chưa lưu được. Vẫn có thể sửa các thông tin khác của cán bộ.</>} />}
@@ -114,9 +118,9 @@ export function Officers() {
   return (
     <CrudPage
       resource="officers" title="Cảnh sát khu vực" modalWidth={820}
-      hint="Quy trình: nhập thông tin và địa chỉ → hệ thống tự định vị trên bản đồ → kiểm tra/chỉnh ghim → bấm “Xác nhận vị trí này” → bấm “Lưu”. Chỉ khi xác nhận vị trí mới được ghi nhận. Số điện thoại là số người dân sẽ gọi."
-      afterLoad={(r) => ({ ...r, hamletIds: (r.hamlets ?? []).map((h: any) => h.id), locationConfirmed: r.lat != null && r.lng != null, locationLabel: '' })}
-      beforeSubmit={(v) => ({ ...v, hamlets: undefined, locationLabel: undefined })}
+      hint="Quy trình: nhập thông tin và địa chỉ (chọn gợi ý, hoặc tự bấm lên bản đồ nếu không có gợi ý) → kiểm tra/chỉnh ghim → bấm “Xác nhận vị trí này” → bấm “Lưu”. Chỉ khi xác nhận vị trí mới được ghi nhận. Số điện thoại là số người dân sẽ gọi."
+      afterLoad={(r) => ({ ...r, hamletIds: (r.hamlets ?? []).map((h: any) => h.id), locationConfirmed: r.lat != null && r.lng != null, locationLabel: '', locationNotFound: false })}
+      beforeSubmit={(v) => ({ ...v, hamlets: undefined, locationLabel: undefined, locationNotFound: undefined })}
       fields={[
         { name: 'fullName', label: 'Họ và tên', required: true },
         { name: 'rank', label: 'Cấp bậc', placeholder: 'Ví dụ: Thiếu tá', width: 100 },
@@ -131,7 +135,7 @@ export function Officers() {
         { name: 'location', label: 'Vị trí trên bản đồ (phải xác nhận mới lưu được)', type: 'custom', inTable: false,
           rules: (form) => [{ validator: async () => {
             const has = form.getFieldValue('lat') != null && form.getFieldValue('lng') != null;
-            if (!has) throw new Error('Chưa có vị trí trên bản đồ — hãy nhập địa chỉ để hệ thống định vị');
+            if (!has) throw new Error('Chưa có vị trí trên bản đồ — hãy chọn gợi ý địa chỉ, hoặc bấm lên bản đồ để đặt ghim');
             if (!form.getFieldValue('locationConfirmed')) throw new Error('Hãy kiểm tra ghim rồi bấm “Xác nhận vị trí này” trước khi lưu');
           } }],
           custom: (form) => <Form.Item noStyle shouldUpdate>{() => <LocationBlock form={form} center={center} />}</Form.Item> },
