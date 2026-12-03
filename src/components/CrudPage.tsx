@@ -5,6 +5,7 @@ import type { Rule } from 'antd/es/form';
 import dayjs from 'dayjs';
 import { useState, type ReactNode } from 'react';
 import { ApiError, api, assetUrl, showError } from '../api';
+import { useCan } from '../hooks';
 import { ImageUpload } from './ImageUpload';
 import { RichText } from './RichText';
 
@@ -48,14 +49,24 @@ function SelectField({ f, value, onChange }: { f: Field; value?: any; onChange?:
   return <Select value={value} onChange={onChange} mode={f.multiple ? 'multiple' : undefined} options={opts} loading={q.isLoading} placeholder={f.placeholder ?? 'Chọn…'} allowClear={!f.required} showSearch optionFilterProp="label" />;
 }
 
+/** Tài nguyên → module phân quyền (khớp RESOURCES ở backend). */
+const RES_MODULE: Record<string, string> = {
+  hamlets: 'hamlets', banners: 'banners', 'menu-items': 'settings', utilities: 'utilities', directory: 'about', timeline: 'timeline', 'reception-sites': 'reception', 'reception-schedules': 'reception',
+  'faq-categories': 'faq', faqs: 'faq', services: 'procedures', departments: 'settings', 'culture-sites': 'culture', hotlines: 'hotlines', 'legal-docs': 'legal', 'pledge-templates': 'pledges',
+  'feedback-categories': 'settings', 'news-categories': 'news', news: 'news', officers: 'officers', users: 'accounts',
+};
+
 export function CrudPage(p: CrudProps) {
   const qc = useQueryClient();
+  const can = useCan();
+  const mod = RES_MODULE[p.resource];
   const [form] = Form.useForm();
   const [page, setPage] = useState(1);
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<any | 'new' | null>(null);
-  const canCreate = p.canCreate ?? true;
-  const canDelete = p.canDelete ?? true;
+  const canCreate = (p.canCreate ?? true) && (!mod || can(mod, 'create'));
+  const canDelete = (p.canDelete ?? true) && (!mod || can(mod, 'edit'));
+  const canEdit = !mod || can(mod, 'edit');
   const key = ['crud', p.resource, page, q, p.filterKey, p.filterValue];
   const list = useQuery({
     queryKey: key,
@@ -91,7 +102,7 @@ export function CrudPage(p: CrudProps) {
     ...(p.extraColumns ?? []),
     { title: 'Thao tác', key: 'a', width: 150, fixed: 'right' as const, render: (_: any, row: any) => (
       <Space>
-        <Button size="small" icon={<EditOutlined />} onClick={() => open(row)}>Sửa</Button>
+        {canEdit ? <Button size="small" icon={<EditOutlined />} onClick={() => open(row)}>Sửa</Button> : null}
         {canDelete ? <Popconfirm title="Xóa mục này?" description="Thao tác không thể hoàn tác." okText="Xóa" cancelText="Hủy" okButtonProps={{ danger: true }} onConfirm={() => del.mutate(row.id)}><Button size="small" danger icon={<DeleteOutlined />}>Xóa</Button></Popconfirm> : null}
       </Space>) },
   ];

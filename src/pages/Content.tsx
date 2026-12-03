@@ -1,108 +1,75 @@
-import { Tabs, Tag } from 'antd';
+import { UploadOutlined } from '@ant-design/icons';
+import { Alert, Button, Tabs, Tag, Upload, message } from 'antd';
 import dayjs from 'dayjs';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { api, showError } from '../api';
 import { CrudPage, type Field } from '../components/CrudPage';
+import { useCan } from '../hooks';
 
 const sort: Field = { name: 'sortOrder', label: 'Thứ tự', type: 'number', width: 80, help: 'Số nhỏ hiển thị trước' };
 const enabled: Field = { name: 'enabled', label: 'Hiển thị', type: 'switch', width: 90 };
 const placeholderCol = { title: 'Nội dung', dataIndex: 'isPlaceholder', width: 120, render: (v: boolean) => (v ? <Tag color="gold">Giữ chỗ</Tag> : <Tag color="green">Đã cập nhật</Tag>) };
+const COLORS = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'].map((c) => ({ value: c, label: c }));
 
-export const Hamlets = () => (
-  <CrudPage resource="hamlets" title="Tổ dân cư" hint="Danh sách này hiện trong hộp chọn “Bạn ở tổ dân cư nào?” của người dân và trong form thông tin cá nhân."
-    fields={[{ name: 'name', label: 'Tên tổ dân cư', required: true }, sort, enabled]} extraColumns={[placeholderCol]} />
-);
-export const Banners = () => (
-  <CrudPage resource="banners" title="Banner trang chủ" hint="Ảnh trượt ở đầu trang chủ. Nên dùng ảnh ngang tỷ lệ 16:9."
-    fields={[{ name: 'title', label: 'Tiêu đề (mô tả ảnh)' }, { name: 'imageUrl', label: 'Ảnh', type: 'image', required: true }, { name: 'linkUrl', label: 'Liên kết khi bấm (không bắt buộc)', inTable: false }, sort, enabled]} extraColumns={[placeholderCol]} />
-);
-export const MenuItems = () => (
-  <CrudPage resource="menu-items" title="Ô chức năng trang chủ" canCreate={false} canDelete={false} searchable={false}
-    hint="Bật/tắt và sắp xếp các ô chức năng ở trang chủ. Đổi tên và mô tả ngắn cho dễ hiểu với người dân."
-    fields={[{ name: 'label', label: 'Tên hiển thị', required: true }, { name: 'description', label: 'Mô tả ngắn', help: 'Dòng chữ nhỏ dưới tên, giúp người lớn tuổi hiểu chức năng' }, { name: 'icon', label: 'Biểu tượng', required: true, inTable: false, help: 'Tên biểu tượng (ví dụ shield-check, bot, calendar-days)' }, { name: 'color', label: 'Màu', type: 'select', inTable: false, options: ['blue', 'teal', 'orange', 'indigo', 'green', 'red'].map((c) => ({ value: c, label: c })) }, sort, enabled]} />
-);
-export const Utilities = () => (
-  <CrudPage resource="utilities" title="Tiện ích (đang phát triển)" hint="Các tiện ích hiển thị ở trang chủ kèm nhãn “Đang phát triển”. Bấm vào chỉ báo “Tính năng đang phát triển”."
-    fields={[{ name: 'label', label: 'Tên tiện ích', required: true }, { name: 'icon', label: 'Biểu tượng', required: true, help: 'Ví dụ: building-2, flame, video, search, car' }, sort, enabled]} />
-);
-
-export const Portal = () => (
-  <div>
-    <div className="page-head"><h2>Cổng thông tin số</h2></div>
-    <Tabs items={[
-      { key: 'dir', label: 'Cơ cấu tổ chức', children: <CrudPage resource="directory" title="Cơ cấu tổ chức — số điện thoại trực ban, lãnh đạo" hint="Hiển thị dạng danh sách có nút gọi. Dòng đầu nên là số trực ban 24/24."
-        fields={[{ name: 'title', label: 'Chức danh / tên mục', required: true }, { name: 'holderName', label: 'Họ tên người giữ chức danh', inTable: false }, { name: 'phone', label: 'Số điện thoại', width: 140 }, { name: 'description', label: 'Nhiệm vụ phụ trách', type: 'textarea', inTable: false }, sort, enabled]} extraColumns={[placeholderCol]} /> },
-      { key: 'his', label: 'Lịch sử hình thành', children: <CrudPage resource="timeline" title="Lịch sử hình thành" hint="Mỗi mục là một mốc thời gian (ví dụ ngày thành lập) kèm nội dung."
-        fields={[{ name: 'label', label: 'Mốc thời gian / tiêu đề', required: true, placeholder: 'Ví dụ: 01/07/2025' }, { name: 'contentHtml', label: 'Nội dung', type: 'rich', required: true }, sort, enabled]} extraColumns={[placeholderCol]} /> },
-      { key: 'addr', label: 'Địa chỉ', children: <p className="hint">Nội dung tab “Địa chỉ” (địa chỉ, giờ làm việc, Facebook, Zalo OA, giới thiệu) được sửa tại <a href="/settings">Cấu hình đơn vị</a>.</p> },
-    ]} />
-  </div>
-);
-
-export const Reception = () => {
-  const [kind, setKind] = useState('LEADER');
-  const sites = { optionsFrom: { resource: 'reception-sites' } };
+// ---------- Tổ dân phố ----------
+export const Hamlets = () => {
+  const can = useCan();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const toolbar = can('hamlets', 'create') ? (
+    <Upload accept=".xlsx" showUploadList={false} disabled={busy} customRequest={async ({ file, onSuccess }) => {
+      setBusy(true);
+      try { const f = new FormData(); f.append('file', file as File); const r = await api<any>('/admin/hamlets-import', { method: 'POST', form: f }); message.success(`Nhập xong: ${r.created} tổ mới, ${r.updated} cập nhật, ${r.skipped} dòng bỏ qua`); qc.invalidateQueries({ queryKey: ['crud', 'hamlets'] }); onSuccess?.(r); } catch (e) { showError(e); } finally { setBusy(false); }
+    }}><Button icon={<UploadOutlined />} loading={busy}>Nhập từ Excel</Button></Upload>
+  ) : null;
   return (
-    <div>
-      <div className="page-head"><h2>Lịch tiếp dân</h2></div>
-      <Tabs onChange={setKind} items={[
-        { key: 'LEADER', label: 'Lãnh đạo tiếp dân', children: <CrudPage key="L" resource="reception-schedules" title="Lịch lãnh đạo tiếp dân" filterKey="kind" filterValue="LEADER" defaults={{ kind: 'LEADER', title: 'Lãnh đạo tiếp dân' }}
-          hint="Cập nhật thường xuyên. Lịch đã qua ngày sẽ tự ẩn khỏi ứng dụng của người dân."
-          fields={[{ name: 'title', label: 'Tiêu đề', required: true }, { name: 'date', label: 'Ngày tiếp', type: 'date', required: true, tableRender: (v) => (v ? dayjs(v).format('DD/MM/YYYY') : '—') }, { name: 'timeText', label: 'Khung giờ', required: true, placeholder: '08:00 - 10:30', width: 130 }, { name: 'leaderTitle', label: 'Cấp bậc / chức vụ người tiếp', inTable: false }, { name: 'leaderName', label: 'Người tiếp dân' }, { name: 'siteId', label: 'Địa điểm', type: 'select', ...sites, tableRender: (_v, r) => r.site?.name ?? '—' }, { name: 'content', label: 'Nội dung tiếp dân', type: 'textarea', inTable: false }, { name: 'kind', label: '', hidden: () => true, inTable: false }, enabled]} /> },
-        { key: 'REGULAR', label: 'Tiếp dân thường xuyên', children: <CrudPage key="R" resource="reception-schedules" title="Lịch tiếp dân thường xuyên" filterKey="kind" filterValue="REGULAR" defaults={{ kind: 'REGULAR', title: 'Tiếp dân thường xuyên' }}
-          hint="Ít thay đổi (ví dụ Thứ 2 - Thứ 6, giờ hành chính)."
-          fields={[{ name: 'title', label: 'Tiêu đề', required: true }, { name: 'daysText', label: 'Ngày tiếp', required: true, placeholder: 'Thứ 2 - Thứ 6' }, { name: 'timeText', label: 'Khung giờ', required: true, placeholder: '07:00 - 11:30 và 13:30 - 17:00' }, { name: 'siteId', label: 'Địa điểm', type: 'select', ...sites, tableRender: (_v, r) => r.site?.name ?? '—' }, { name: 'content', label: 'Mô tả', type: 'textarea', inTable: false }, { name: 'kind', label: '', hidden: () => true, inTable: false }, enabled]} /> },
-        { key: 'SITES', label: 'Địa điểm tiếp dân', children: <CrudPage resource="reception-sites" title="Trụ sở / cụm tiếp dân" hint="Hiển thị ở phần “Địa điểm tiếp dân” kèm nút Chỉ đường."
-          fields={[{ name: 'name', label: 'Tên địa điểm', required: true }, { name: 'address', label: 'Địa chỉ', required: true }, { name: 'description', label: 'Mô tả', type: 'textarea', inTable: false }, { name: 'directionsUrl', label: 'Liên kết chỉ đường (để trống = tự tạo từ địa chỉ)', inTable: false }, sort, enabled]} extraColumns={[placeholderCol]} /> },
-      ]} />
-      <span style={{ display: 'none' }}>{kind}</span>
-    </div>
+    <CrudPage resource="hamlets" title="Tổ dân phố" toolbar={toolbar} modalWidth={640}
+      hint="Danh sách này hiện ở màn “Chọn tổ dân phố” của người dân. Nhập Excel: cột Tên tổ | Khu vực | Tổ trưởng | SĐT | Số hộ (hàng 1 là tiêu đề; trùng tên thì cập nhật). Gán số nhà từng hộ: chưa hỗ trợ."
+      fields={[
+        { name: 'name', label: 'Tên tổ dân phố', required: true }, { name: 'area', label: 'Khu vực (phường/xã cũ)', width: 140, placeholder: 'Ví dụ: Đông Hương' },
+        { name: 'leaderName', label: 'Tổ trưởng', tableRender: (v) => v || <span className="hint" style={{ margin: 0 }}>[Họ tên]</span> }, { name: 'leaderPhone', label: 'SĐT tổ trưởng', width: 130, tableRender: (v) => v || <span className="hint" style={{ margin: 0 }}>[SĐT]</span> },
+        { name: 'householdCount', label: 'Số hộ', type: 'number', width: 80 },
+        { name: 'officers', label: 'CSKV phụ trách', type: 'custom', tableOnly: true, tableRender: (_v, r) => (r.officers?.length ? r.officers.map((o: any) => o.fullName).join(', ') : <span className="hint" style={{ margin: 0 }}>[Gán ở mục Cảnh sát khu vực]</span>) },
+        { name: 'users', label: 'Người dùng MiniApp', type: 'custom', tableOnly: true, tableRender: (_v, r) => r._count?.citizens ?? 0 },
+        sort, enabled]} extraColumns={[placeholderCol]} />
   );
 };
 
-export const Assistant = () => (
-  <div>
-    <div className="page-head"><h2>Trợ lý ảo CAND</h2></div>
-    <p className="hint">Không dùng AI: người dân chọn lĩnh vực rồi bấm câu hỏi có sẵn để xem câu trả lời. Phân loại theo lĩnh vực để không bị rối.</p>
-    <Tabs items={[
-      { key: 'faq', label: 'Câu hỏi & trả lời', children: <CrudPage resource="faqs" title="Câu hỏi & trả lời" fetchOnEdit modalWidth={800}
-        fields={[{ name: 'categoryId', label: 'Lĩnh vực', type: 'select', required: true, optionsFrom: { resource: 'faq-categories' }, tableRender: (_v, r) => r.category?.name }, { name: 'question', label: 'Câu hỏi', required: true }, { name: 'answerHtml', label: 'Câu trả lời', type: 'rich', required: true }, sort, enabled]} extraColumns={[placeholderCol]} /> },
-      { key: 'cat', label: 'Lĩnh vực', children: <CrudPage resource="faq-categories" title="Lĩnh vực" fields={[{ name: 'name', label: 'Tên lĩnh vực', required: true }, { name: 'icon', label: 'Biểu tượng', help: 'Ví dụ: home, id-card, siren, flame, car, clock' }, sort, enabled]} /> },
-    ]} />
-  </div>
+export const About = () => (
+  <CrudPage resource="directory" title="Giới thiệu phường — bộ máy" hint="Hiển thị ở mục “Giới thiệu phường” trên Mini App. Số liệu (dân số, diện tích…) và giới thiệu chung sửa tại Cài đặt → Cấu hình đơn vị."
+    fields={[{ name: 'title', label: 'Đơn vị / chức danh', required: true }, { name: 'holderName', label: 'Họ tên', inTable: false }, { name: 'phone', label: 'Số điện thoại', width: 140 }, { name: 'description', label: 'Mô tả', type: 'textarea' }, sort, enabled]} extraColumns={[placeholderCol]} />
+);
+export const Hotlines = () => (
+  <CrudPage resource="hotlines" title="Đường dây nóng" hint="Số điện thoại trực ban và khẩn cấp. Người dân bấm để gọi."
+    fields={[{ name: 'name', label: 'Tên', required: true }, { name: 'phone', label: 'Số điện thoại', required: true, width: 150 }, { name: 'note', label: 'Ghi chú', placeholder: 'Khẩn cấp, Trực ban 24/7…' }, { name: 'icon', label: 'Biểu tượng', inTable: false, help: 'siren, landmark, car, flame, medical, phone' }, { name: 'color', label: 'Màu', type: 'select', inTable: false, options: COLORS }, sort, enabled]} extraColumns={[placeholderCol]} />
+);
+export const Legal = () => (
+  <CrudPage resource="legal-docs" title="Phổ biến pháp luật" hint="Văn bản, hướng dẫn, cảnh báo. Thêm đường dẫn để người dân mở bài chi tiết."
+    fields={[{ name: 'title', label: 'Tiêu đề', required: true }, { name: 'summary', label: 'Mô tả ngắn' }, { name: 'url', label: 'Đường dẫn bài/văn bản', inTable: false }, { name: 'icon', label: 'Biểu tượng', inTable: false, help: 'file, shield, lock, hardhat' }, { name: 'color', label: 'Màu', type: 'select', inTable: false, options: COLORS }, sort, enabled]} />
+);
+export const Culture = () => (
+  <CrudPage resource="culture-sites" title="Văn hóa – Du lịch" modalWidth={700} hint="Di tích, công viên, lễ hội, sự kiện hiển thị trong mục Văn hóa – Du lịch."
+    fields={[{ name: 'name', label: 'Tên', required: true }, { name: 'type', label: 'Loại', type: 'select', required: true, width: 120, options: ['Di tích', 'Công viên', 'Sự kiện', 'Điểm tham quan', 'Khác'].map((x) => ({ value: x, label: x })) },
+      { name: 'hamletId', label: 'Tổ dân phố', type: 'select', optionsFrom: { resource: 'hamlets' }, tableRender: (_v, r) => r.hamlet?.name ?? 'Toàn phường' }, { name: 'address', label: 'Địa chỉ', inTable: false }, { name: 'description', label: 'Mô tả', type: 'textarea', inTable: false }, { name: 'imageUrl', label: 'Ảnh', type: 'image', inTable: false }, sort, enabled]} extraColumns={[placeholderCol]} />
 );
 
-export const Services = () => (
-  <CrudPage resource="services" title="Dịch vụ hành chính" modalWidth={800}
-    hint="Chỉ hiển thị thông tin và dẫn người dân sang trang đăng ký. Nếu có “Đường dẫn dịch vụ” mà chưa tải mã QR riêng, ứng dụng tự tạo mã QR từ đường dẫn."
-    fields={[
-      { name: 'name', label: 'Tên dịch vụ', required: true }, { name: 'summary', label: 'Tóm tắt (hiện ở danh sách)', inTable: false },
-      { name: 'description', label: 'Mô tả thủ tục', type: 'textarea', inTable: false },
-      { name: 'url', label: 'Đường dẫn dịch vụ (trang đăng ký)', help: 'Ví dụ https://dichvucong.gov.vn/…', tableRender: (v) => (v ? 'Có' : <Tag color="red">Chưa có</Tag>) },
-      { name: 'qrUrl', label: 'Ảnh mã QR riêng (tùy chọn)', type: 'image', inTable: false },
-      { name: 'attachmentName', label: 'Tên tài liệu đính kèm', inTable: false }, { name: 'attachmentUrl', label: 'Đường dẫn tải tài liệu đính kèm', inTable: false },
-      { name: 'color', label: 'Màu biểu tượng', type: 'select', inTable: false, options: ['green', 'orange', 'purple', 'blue', 'red'].map((c) => ({ value: c, label: c })) },
-      sort, enabled]} extraColumns={[placeholderCol]} />
-);
-
-export const FeedbackCategories = () => (
-  <CrudPage resource="feedback-categories" title="Loại phản ánh" hint="Danh sách “Loại phản ánh” người dân chọn khi gửi phản ánh."
-    fields={[{ name: 'name', label: 'Tên loại', required: true }, sort, enabled]} />
-);
-
+// ---------- Tin tức ----------
 const newsStatus = [{ value: 'DRAFT', label: 'Bản nháp' }, { value: 'PUBLISHED', label: 'Xuất bản' }];
-export const News = () => (
-  <div>
-    <div className="page-head"><h2>Tin tức ANTT</h2></div>
+export const News = () => {
+  const can = useCan();
+  return (
     <Tabs items={[
       { key: 'n', label: 'Bài viết', children: <CrudPage resource="news" title="Bài viết" fetchOnEdit modalWidth={900}
-        hint="Bài ở trạng thái “Bản nháp” hoặc có giờ xuất bản trong tương lai sẽ chưa hiện cho người dân. Tin ghim hiển thị lên đầu."
+        hint="Bài ở trạng thái “Bản nháp” hoặc có giờ xuất bản trong tương lai sẽ chưa hiện cho người dân. Xuất bản cần quyền Duyệt. Tin ghim hiển thị lên đầu."
         defaults={{ status: 'DRAFT' }}
         fields={[
           { name: 'title', label: 'Tiêu đề', required: true },
           { name: 'categoryId', label: 'Chuyên mục', type: 'select', required: true, optionsFrom: { resource: 'news-categories' }, tableRender: (_v, r) => r.category?.name },
-          { name: 'status', label: 'Trạng thái', type: 'select', required: true, options: newsStatus, width: 110, tableRender: (v) => <Tag color={v === 'PUBLISHED' ? 'green' : 'default'}>{v === 'PUBLISHED' ? 'Xuất bản' : 'Nháp'}</Tag> },
+          { name: 'status', label: 'Trạng thái', type: 'select', required: true, options: newsStatus.filter((s) => s.value === 'DRAFT' || can('news', 'approve')), width: 110, tableRender: (v) => <Tag color={v === 'PUBLISHED' ? 'green' : 'default'}>{v === 'PUBLISHED' ? 'Đã đăng' : 'Bản nháp'}</Tag> },
+          { name: 'viewCount', label: 'Lượt xem', type: 'custom', tableOnly: true, width: 90, tableRender: (v) => (v ?? 0).toLocaleString('vi') },
           { name: 'isPinned', label: 'Ghim tin nổi bật', type: 'switch', width: 100 },
-          { name: 'publishAt', label: 'Giờ xuất bản', type: 'datetime', help: 'Để trống = xuất bản ngay khi chọn “Xuất bản”', tableRender: (v) => (v ? dayjs(v).format('DD/MM/YYYY HH:mm') : '—') },
+          { name: 'publishAt', label: 'Ngày đăng / giờ xuất bản', type: 'datetime', help: 'Để trống = xuất bản ngay khi chọn “Xuất bản”', tableRender: (v) => (v ? dayjs(v).format('DD/MM/YYYY HH:mm') : '—') },
           { name: 'coverUrl', label: 'Ảnh đại diện', type: 'image', inTable: false },
           { name: 'summary', label: 'Tóm tắt (tối đa 500 ký tự)', type: 'textarea', inTable: false },
           { name: 'contentHtml', label: 'Nội dung', type: 'rich', inTable: false },
@@ -110,5 +77,47 @@ export const News = () => (
         ]} /> },
       { key: 'c', label: 'Chuyên mục', children: <CrudPage resource="news-categories" title="Chuyên mục tin" fields={[{ name: 'name', label: 'Tên chuyên mục', required: true }, sort, enabled]} /> },
     ]} />
+  );
+};
+
+// ---------- Cài đặt: lĩnh vực phản ánh, đơn vị chủ trì, ô chức năng ----------
+export const FeedbackCategories = () => (
+  <CrudPage resource="feedback-categories" title="Lĩnh vực phản ánh" hint="Lĩnh vực người dân chọn khi gửi phản ánh. “Thời hạn” là số ngày xử lý (SLA); lĩnh vực ANTT chuyển Công an xử lý, UBND chỉ theo dõi."
+    fields={[{ name: 'name', label: 'Tên lĩnh vực', required: true }, { name: 'color', label: 'Màu hiển thị', required: true, width: 110, help: 'Dạng #RRGGBB', tableRender: (v) => <span className="pill" style={{ background: `${v}1a`, color: v }}>{v}</span> },
+      { name: 'slaDays', label: 'Thời hạn xử lý (ngày)', type: 'number', width: 140 }, { name: 'isPolice', label: 'Chuyển Công an xử lý', type: 'switch', width: 150 }, sort, enabled]} defaults={{ color: '#8a8f98', slaDays: 5 }} />
+);
+export const Departments = () => (
+  <CrudPage resource="departments" title="Đơn vị / cán bộ chủ trì" hint="Danh sách gợi ý khi phân công chủ trì/phối hợp xử lý phản ánh và giao nhiệm vụ."
+    fields={[{ name: 'name', label: 'Tên đơn vị / chức danh', required: true }, sort, enabled]} />
+);
+export const MenuItems = () => (
+  <CrudPage resource="menu-items" title="Ô chức năng trang chủ Mini App" canCreate={false} canDelete={false} searchable={false}
+    hint="Bật/tắt, đổi tên, đổi nhóm và sắp xếp các ô ở trang chủ. Ô chỉ hiển thị khi tính năng tương ứng đang BẬT ở “Quản lý tính năng”."
+    fields={[{ name: 'label', label: 'Tên hiển thị', required: true }, { name: 'description', label: 'Mô tả ngắn' },
+      { name: 'section', label: 'Nhóm', type: 'select', width: 160, options: [{ value: 'services', label: 'Dịch vụ chính' }, { value: 'security', label: 'An ninh trật tự' }, { value: 'explore', label: 'Khám phá' }, { value: 'hidden', label: 'Không hiện trên trang chủ' }] },
+      { name: 'icon', label: 'Biểu tượng', required: true, inTable: false }, { name: 'color', label: 'Màu', type: 'select', inTable: false, options: COLORS }, sort, enabled]} />
+);
+
+// ---------- Tính năng cũ (ẩn mặc định, bật lại được) ----------
+export const Faq = () => (
+  <div>
+    <Alert type="info" showIcon style={{ marginBottom: 12 }} message="Tính năng của bản Công an số cũ, không nằm trong phạm vi Hạc Thành Số. Đang được bật lại bởi Quản trị kỹ thuật." />
+    <Tabs items={[
+      { key: 'faq', label: 'Câu hỏi & trả lời', children: <CrudPage resource="faqs" title="Câu hỏi & trả lời" fetchOnEdit modalWidth={800}
+        fields={[{ name: 'categoryId', label: 'Lĩnh vực', type: 'select', required: true, optionsFrom: { resource: 'faq-categories' }, tableRender: (_v, r) => r.category?.name }, { name: 'question', label: 'Câu hỏi', required: true }, { name: 'answerHtml', label: 'Câu trả lời', type: 'rich', required: true }, sort, enabled]} extraColumns={[placeholderCol]} /> },
+      { key: 'cat', label: 'Lĩnh vực', children: <CrudPage resource="faq-categories" title="Lĩnh vực" fields={[{ name: 'name', label: 'Tên lĩnh vực', required: true }, { name: 'icon', label: 'Biểu tượng', help: 'Ví dụ: home, id-card, siren, flame, car, clock' }, sort, enabled]} /> },
+    ]} />
   </div>
+);
+export const Timeline = () => (
+  <CrudPage resource="timeline" title="Lịch sử hình thành" hint="Mỗi mục là một mốc thời gian kèm nội dung."
+    fields={[{ name: 'label', label: 'Mốc thời gian / tiêu đề', required: true, placeholder: 'Ví dụ: 01/07/2025' }, { name: 'contentHtml', label: 'Nội dung', type: 'rich', required: true }, sort, enabled]} extraColumns={[placeholderCol]} />
+);
+export const Banners = () => (
+  <CrudPage resource="banners" title="Banner trang chủ (cũ)" hint="Ảnh trượt của giao diện cũ. Nên dùng ảnh ngang tỷ lệ 16:9."
+    fields={[{ name: 'title', label: 'Tiêu đề (mô tả ảnh)' }, { name: 'imageUrl', label: 'Ảnh', type: 'image', required: true }, { name: 'linkUrl', label: 'Liên kết khi bấm', inTable: false }, sort, enabled]} extraColumns={[placeholderCol]} />
+);
+export const Utilities = () => (
+  <CrudPage resource="utilities" title="Tiện ích (cũ)" hint="Khối tiện ích “đang phát triển” của giao diện cũ."
+    fields={[{ name: 'label', label: 'Tên tiện ích', required: true }, { name: 'icon', label: 'Biểu tượng', required: true }, sort, enabled]} />
 );

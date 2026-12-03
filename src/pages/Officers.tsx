@@ -141,7 +141,7 @@ function LocationBlock({ form, center }: { form: FormInstance; center: [number, 
 
 export function Officers() {
   const s = useQuery({ queryKey: ['settings'], queryFn: () => api<any>('/admin/settings') });
-  const center: [number, number] = [s.data?.mapCenterLat ?? 21.0285, s.data?.mapCenterLng ?? 105.8542];
+  const center: [number, number] = [s.data?.mapCenterLat ?? 19.8067, s.data?.mapCenterLng ?? 105.7852];
   return (
     <CrudPage
       resource="officers" title="Cảnh sát khu vực" modalWidth={820}

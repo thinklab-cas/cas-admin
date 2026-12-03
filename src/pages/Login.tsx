@@ -13,8 +13,8 @@ export function Login() {
   return (
     <div className="login-wrap">
       <Card style={{ width: 400, maxWidth: '92vw' }} variant="borderless">
-        <h1 style={{ margin: 0, fontSize: 24 }}>Quản trị Công an số</h1>
-        <p className="hint">Dành cho cán bộ được cấp tài khoản. Vui lòng đăng nhập để tiếp tục.</p>
+        <h1 style={{ margin: 0, fontSize: 22 }}>Quản trị Hạc Thành Số</h1>
+        <p className="hint">UBND phường Hạc Thành · dành cho cán bộ được cấp tài khoản. Vui lòng đăng nhập để tiếp tục.</p>
         {err ? <Alert type="error" showIcon message={err} style={{ marginBottom: 16 }} /> : null}
         <Form layout="vertical" onFinish={async (v) => {
           setBusy(true); setErr('');

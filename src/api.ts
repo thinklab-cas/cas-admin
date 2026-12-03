@@ -5,7 +5,10 @@ export const assetUrl = (u?: string | null) => (!u ? '' : /^https?:/i.test(u) ? 
 
 const KEY = 'cas-admin-auth';
 export interface Session { accessToken: string; refreshToken: string; user: AdminUser }
-export interface AdminUser { id: number; username: string; fullName: string; role: 'SUPER_ADMIN' | 'ADMIN' | 'EDITOR' | 'HANDLER'; mustChangePassword: boolean }
+export interface AdminUser {
+  id: number; username: string; fullName: string; role: 'SUPER_ADMIN' | 'ADMIN' | 'EDITOR' | 'HANDLER'; mustChangePassword: boolean;
+  roleName?: string; perms?: Record<string, string[]>; scope?: 'ALL' | 'HAMLET'; hamletId?: number | null;
+}
 export const getSession = (): Session | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return null; } };
 export const setSession = (s: Session | null) => (s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY));
 
