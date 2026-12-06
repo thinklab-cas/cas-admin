@@ -23,7 +23,7 @@ import { Tasks } from './pages/Tasks';
 import { MapPage } from './pages/Map';
 
 interface Item { key: string; label: string; title: string; crumb: string; icon: React.ReactNode; module: string; feature: string; el: React.ReactNode; superOnly?: boolean; badge?: 'feedback' | 'procedures' }
-/** Menu theo bộ HTML pitching Hạc Thành Số. `feature` = khóa Feature Toggle; `module` = module phân quyền. */
+/** Menu theo bộ HTML pitching Trường Lâm Số. `feature` = khóa Feature Toggle; `module` = module phân quyền. */
 const GROUPS: { group: string; items: Item[] }[] = [
   { group: 'Điều hành', items: [
     { key: '/', label: 'Tổng quan', title: 'Tổng quan', crumb: 'Trung tâm điều hành', icon: <DashboardOutlined />, module: 'dashboard', feature: 'dashboard', el: <Dashboard /> },
@@ -49,10 +49,10 @@ const GROUPS: { group: string; items: Item[] }[] = [
   { group: 'Địa bàn & tổ chức', items: [
     { key: '/hamlets', label: 'Tổ dân phố', title: 'Tổ dân phố', crumb: 'Tổ trưởng và CSKV phụ trách', icon: <UnorderedListOutlined />, module: 'hamlets', feature: 'hamlets', el: <Hamlets /> },
     { key: '/map', label: 'Bản đồ khu vực', title: 'Bản đồ khu vực', crumb: 'Điểm phản ánh theo lĩnh vực', icon: <GlobalOutlined />, module: 'map', feature: 'map', el: <MapPage /> },
-    { key: '/about', label: 'Giới thiệu phường', title: 'Giới thiệu phường', crumb: 'Bộ máy, liên hệ (số liệu ở Cài đặt)', icon: <PartitionOutlined />, module: 'about', feature: 'about', el: <About /> },
+    { key: '/about', label: 'Giới thiệu xã', title: 'Giới thiệu xã', crumb: 'Bộ máy, liên hệ (số liệu ở Cài đặt)', icon: <PartitionOutlined />, module: 'about', feature: 'about', el: <About /> },
   ] },
   { group: 'Hệ thống', items: [
-    { key: '/broadcast', label: 'Thông báo Broadcast', title: 'Thông báo Broadcast', crumb: 'Gửi thông báo toàn phường hoặc theo tổ dân phố', icon: <BellOutlined />, module: 'broadcast', feature: 'broadcast', el: <Broadcast /> },
+    { key: '/broadcast', label: 'Thông báo Broadcast', title: 'Thông báo Broadcast', crumb: 'Gửi thông báo toàn xã hoặc theo tổ dân phố', icon: <BellOutlined />, module: 'broadcast', feature: 'broadcast', el: <Broadcast /> },
     { key: '/accounts', label: 'Tài khoản & phân quyền', title: 'Tài khoản & phân quyền', crumb: 'Phân quyền theo vai trò · mỗi cán bộ một tài khoản', icon: <LockOutlined />, module: 'accounts', feature: 'accounts', el: <Accounts /> },
     { key: '/audit', label: 'Lịch sử hoạt động', title: 'Lịch sử hoạt động', crumb: 'Ghi lại thao tác theo từng tài khoản', icon: <HistoryOutlined />, module: 'audit', feature: 'audit', el: <Audit /> },
     { key: '/settings', label: 'Cài đặt', title: 'Cài đặt', crumb: 'Cấu hình đơn vị, thời hạn xử lý, bảo vệ dữ liệu', icon: <SettingOutlined />, module: 'settings', feature: 'settings', el: <Settings /> },
@@ -93,7 +93,7 @@ function Shell() {
   return (
     <Layout style={{ minHeight: '100vh', background: 'transparent' }}>
       <Layout.Sider width={252} collapsible collapsed={collapsed} onCollapse={setCollapsed} theme="light" style={{ borderRight: '1px solid var(--line)', position: 'sticky', top: 0, height: '100vh', overflow: 'auto' }}>
-        <div className="side-brand"><div className="logo"><svg viewBox="0 0 24 24" width="22" height="22"><polygon points="12,2 14.6,9 22,9 16,13.6 18.3,21 12,16.5 5.7,21 8,13.6 2,9 9.4,9" fill="#B3121B" /></svg></div>{!collapsed ? <div><b>UBND phường Hạc Thành</b><small>Hệ thống quản trị Hạc Thành Số</small></div> : null}</div>
+        <div className="side-brand"><div className="logo"><svg viewBox="0 0 24 24" width="22" height="22"><polygon points="12,2 14.6,9 22,9 16,13.6 18.3,21 12,16.5 5.7,21 8,13.6 2,9 9.4,9" fill="#B3121B" /></svg></div>{!collapsed ? <div><b>UBND xã Trường Lâm</b><small>Hệ thống quản trị Trường Lâm Số</small></div> : null}</div>
         {!collapsed && quick.length ? <div className="quick">{quick.map((q) => <button key={q.to} onClick={() => nav(q.to)}><PlusOutlined />{q.label}</button>)}</div> : null}
         <Menu mode="inline" selectedKeys={[sel?.key ?? '/']} items={menu} style={{ borderInlineEnd: 0, padding: '6px 6px 20px' }} />
         {!collapsed ? <div className="side-me"><div className="av">{initials}</div><div><b>{user.fullName}</b><small>{user.role === 'SUPER_ADMIN' ? 'Quản trị kỹ thuật' : user.roleName}</small></div></div> : null}
@@ -102,7 +102,7 @@ function Shell() {
         <Layout.Header className="topbar">
           <div><h1>{sel?.title ?? 'Quản trị'}</h1><div className="crumb">{sel?.crumb}</div></div>
           <Space>
-            <Tag color={user.scope === 'HAMLET' ? 'gold' : 'default'}>{user.scope === 'HAMLET' ? 'Phạm vi: tổ dân phố của bạn' : 'Toàn phường'}</Tag>
+            <Tag color={user.scope === 'HAMLET' ? 'gold' : 'default'}>{user.scope === 'HAMLET' ? 'Phạm vi: tổ dân phố của bạn' : 'Toàn xã'}</Tag>
             <Button icon={<KeyOutlined />} onClick={() => nav('/change-password')}>Đổi mật khẩu</Button>
             <Button icon={<LogoutOutlined />} onClick={async () => { await logout(); nav('/login'); }}>Đăng xuất</Button>
           </Space>

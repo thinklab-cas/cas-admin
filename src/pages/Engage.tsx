@@ -11,7 +11,7 @@ import { useCan, useFeatures } from '../hooks';
 const sort: Field = { name: 'sortOrder', label: 'Thứ tự', type: 'number', width: 80, help: 'Số nhỏ hiển thị trước' };
 const enabled: Field = { name: 'enabled', label: 'Hiển thị', type: 'switch', width: 90 };
 const placeholderCol = { title: 'Nội dung', dataIndex: 'isPlaceholder', width: 120, render: (v: boolean) => (v ? <Tag color="gold">Giữ chỗ</Tag> : <Tag color="green">Đã cập nhật</Tag>) };
-const AGENCY = [{ value: 'UBND', label: 'UBND phường' }, { value: 'CA', label: 'Công an phường' }];
+const AGENCY = [{ value: 'UBND', label: 'UBND xã' }, { value: 'CA', label: 'Công an xã' }];
 
 // ---------------- Lịch tiếp dân ----------------
 export function Reception() {
@@ -169,7 +169,7 @@ export function Broadcast() {
         <Box title="Soạn thông báo mới">
           <Form form={form} layout="vertical" onFinish={(v) => send.mutate({ title: v.title, content: v.content, targetHamletId: v.targetHamletId ?? null, scheduledAt: v.scheduledAt ? v.scheduledAt.toISOString() : null, sendNow: v.mode === 'now' })} initialValues={{ mode: 'draft' }}>
             <Form.Item name="title" label="Tiêu đề" rules={[{ required: true, message: 'Nhập tiêu đề' }]}><Input id="bc-title" placeholder="VD: Lịch cắt điện khu vực…" /></Form.Item>
-            <Form.Item name="targetHamletId" label="Gửi tới"><Select allowClear placeholder={`Toàn phường (${(q.data?.totalCitizens ?? 0).toLocaleString('vi')} tài khoản)`} showSearch optionFilterProp="label" options={hams.data?.items.map((h: any) => ({ value: h.id, label: `TDP ${h.name}` }))} /></Form.Item>
+            <Form.Item name="targetHamletId" label="Gửi tới"><Select allowClear placeholder={`Toàn xã (${(q.data?.totalCitizens ?? 0).toLocaleString('vi')} tài khoản)`} showSearch optionFilterProp="label" options={hams.data?.items.map((h: any) => ({ value: h.id, label: `TDP ${h.name}` }))} /></Form.Item>
             <Form.Item name="content" label="Nội dung" rules={[{ required: true, message: 'Nhập nội dung' }]}><Input.TextArea rows={5} /></Form.Item>
             <Form.Item name="mode" label="Hình thức"><Select options={[{ value: 'draft', label: 'Lưu nháp' }, { value: 'now', label: 'Gửi ngay', disabled: !can('broadcast', 'approve') }, { value: 'schedule', label: 'Hẹn giờ gửi', disabled: !can('broadcast', 'approve') }]} /></Form.Item>
             <Form.Item noStyle shouldUpdate>{() => form.getFieldValue('mode') === 'schedule' ? <Form.Item name="scheduledAt" label="Thời điểm gửi" rules={[{ required: true, message: 'Chọn thời điểm' }]}>{(<DateTimeInput />) as any}</Form.Item> : null}</Form.Item>

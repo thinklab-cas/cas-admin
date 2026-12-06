@@ -13,8 +13,8 @@ export function Login() {
   return (
     <div className="login-wrap">
       <Card style={{ width: 400, maxWidth: '92vw' }} variant="borderless">
-        <h1 style={{ margin: 0, fontSize: 22 }}>Quản trị Hạc Thành Số</h1>
-        <p className="hint">UBND phường Hạc Thành · dành cho cán bộ được cấp tài khoản. Vui lòng đăng nhập để tiếp tục.</p>
+        <h1 style={{ margin: 0, fontSize: 22 }}>Quản trị Trường Lâm Số</h1>
+        <p className="hint">UBND xã Trường Lâm · dành cho cán bộ được cấp tài khoản. Vui lòng đăng nhập để tiếp tục.</p>
         {err ? <Alert type="error" showIcon message={err} style={{ marginBottom: 16 }} /> : null}
         <Form layout="vertical" onFinish={async (v) => {
           setBusy(true); setErr('');
@@ -46,7 +46,7 @@ export function ChangePassword() {
           catch (e) { message.error(e instanceof ApiError ? (e.fields ? Object.values(e.fields).join('. ') : e.message) : 'Không đổi được mật khẩu'); } finally { setBusy(false); }
         }}>
           <Form.Item name="currentPassword" label="Mật khẩu hiện tại" rules={[{ required: true, message: 'Vui lòng nhập mật khẩu hiện tại' }]}><Input.Password /></Form.Item>
-          <Form.Item name="newPassword" label="Mật khẩu mới" extra="Tối thiểu 10 ký tự, gồm chữ hoa, chữ thường và chữ số" rules={[{ required: true, min: 10, message: 'Tối thiểu 10 ký tự' }]}><Input.Password autoComplete="new-password" /></Form.Item>
+          <Form.Item name="newPassword" label="Mật khẩu mới" extra="Tối thiểu 8 ký tự" rules={[{ required: true, min: 8, message: 'Tối thiểu 8 ký tự' }]}><Input.Password autoComplete="new-password" /></Form.Item>
           <Form.Item name="confirm" label="Nhập lại mật khẩu mới" rules={[{ required: true, message: 'Vui lòng nhập lại mật khẩu mới' }]}><Input.Password autoComplete="new-password" /></Form.Item>
           <Button type="primary" htmlType="submit" block size="large" loading={busy}>Lưu mật khẩu mới</Button>
         </Form>

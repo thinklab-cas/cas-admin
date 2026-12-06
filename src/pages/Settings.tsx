@@ -42,14 +42,14 @@ function UnitForm() {
   return (
     <div>
       <div className="page-head"><span /><Button type="primary" size="large" disabled={ro} loading={save.isPending} onClick={() => form.validateFields().then((v) => save.mutate(v)).catch(() => message.warning('Vui lòng kiểm tra các ô báo lỗi'))}>Lưu cấu hình</Button></div>
-      {placeholder ? <Alert type="warning" showIcon style={{ marginBottom: 16 }} message="Thông tin đơn vị vẫn là giữ chỗ" description="Rà soát tên phường, địa chỉ, số điện thoại thật rồi bấm “Lưu cấu hình”. Tên đơn vị sẽ tự đổi trên toàn bộ ứng dụng." /> : null}
+      {placeholder ? <Alert type="warning" showIcon style={{ marginBottom: 16 }} message="Thông tin đơn vị vẫn là giữ chỗ" description="Rà soát tên xã, địa chỉ, số điện thoại thật rồi bấm “Lưu cấu hình”. Tên đơn vị sẽ tự đổi trên toàn bộ ứng dụng." /> : null}
       <Form form={form} layout="vertical" requiredMark="optional" disabled={ro}>
         <Row gutter={16}>
           <Col xs={24} lg={14}>
             <Card title="Thông tin đơn vị" style={{ marginBottom: 16 }}>
               <Row gutter={12}>
                 <Col span={8}><Form.Item name="unitType" label="Loại đơn vị" rules={[{ required: true }]}><Select options={[{ value: 'XA', label: 'Xã' }, { value: 'PHUONG', label: 'Phường' }, { value: 'THI_TRAN', label: 'Thị trấn' }]} /></Form.Item></Col>
-                <Col span={16}><Form.Item name="placeName" label="Tên phường/xã" extra="Chỉ nhập tên địa danh. Tên đầy đủ sẽ là “UBND phường …”." rules={[{ required: true, message: 'Vui lòng nhập tên' }]}><Input /></Form.Item></Col>
+                <Col span={16}><Form.Item name="placeName" label="Tên xã/phường" extra="Chỉ nhập tên địa danh. Tên đầy đủ sẽ là “UBND xã …”." rules={[{ required: true, message: 'Vui lòng nhập tên' }]}><Input /></Form.Item></Col>
               </Row>
               <Form.Item name="address" label="Địa chỉ trụ sở" rules={[{ required: true, message: 'Vui lòng nhập địa chỉ' }]}><Input /></Form.Item>
               <Row gutter={12}>
@@ -60,7 +60,7 @@ function UnitForm() {
               <Form.Item name="workingHours" label="Giờ làm việc"><Input /></Form.Item>
               <Form.Item name="logoUrl" label="Logo / huy hiệu"><ImageUpload /></Form.Item>
             </Card>
-            <Card title="Giới thiệu phường (hiển thị ở Mini App)">
+            <Card title="Giới thiệu xã (hiển thị ở Mini App)">
               <Form.Item name="addressIntro" label="Giới thiệu ngắn"><Input.TextArea rows={4} maxLength={4000} showCount /></Form.Item>
               <Row gutter={12}>
                 <Col span={6}><Form.Item name={['facts', 'population']} label="Dân số"><Input placeholder="197.142" /></Form.Item></Col>
@@ -117,7 +117,7 @@ function SlaTab() {
       <Card title="Tiếp nhận & leo thang">
         <Form layout="vertical" disabled={!can('settings', 'edit')} initialValues={{ receiveHours: q.data.receiveHours, escalateTo: q.data.escalateTo }} onFinish={(v) => save.mutate(v)}>
           <Form.Item name="receiveHours" label="Thời hạn tiếp nhận (giờ làm việc)"><InputNumber min={1} max={72} /></Form.Item>
-          <Form.Item name="escalateTo" label="Leo thang khi quá hạn"><Select options={['Báo lãnh đạo UBND phường', 'Báo Văn phòng UBND'].map((x) => ({ value: x, label: x }))} /></Form.Item>
+          <Form.Item name="escalateTo" label="Leo thang khi quá hạn"><Select options={['Báo lãnh đạo UBND xã', 'Báo Văn phòng UBND'].map((x) => ({ value: x, label: x }))} /></Form.Item>
           <Button type="primary" htmlType="submit" loading={save.isPending}>Lưu</Button>
         </Form>
         <p className="hint" style={{ marginTop: 12 }}>Phản ánh quá hạn tự được đánh dấu và ghi sự kiện “leo thang” trong nhật ký xử lý; chưa gửi thông báo ra ngoài hệ thống.</p>
@@ -147,7 +147,7 @@ function PrivacyTab() {
         {row('maskPhone', 'Che SĐT người phản ánh với cán bộ không có quyền Duyệt/Phân công')}
         {row('retentionEnabled', 'Tự xóa dữ liệu phản ánh đã đóng sau 24 tháng', 'Mới là công tắc cấu hình; việc xóa chạy bằng lệnh định kỳ `npm run retention` (chưa tự chạy nền)')}
       </Card>
-      <Card title="Đơn vị kiểm soát dữ liệu"><dl className="kv"><dt>Đơn vị</dt><dd>{q.data.placeName ? `UBND phường ${q.data.placeName}` : '—'}</dd><dt>Nơi lưu trữ</dt><dd>[Máy chủ trong nước — cần xác định khi triển khai]</dd><dt>Đầu mối BVDL</dt><dd>[Họ tên, chức vụ — cần cập nhật]</dd></dl></Card>
+      <Card title="Đơn vị kiểm soát dữ liệu"><dl className="kv"><dt>Đơn vị</dt><dd>{q.data.placeName ? `UBND xã ${q.data.placeName}` : '—'}</dd><dt>Nơi lưu trữ</dt><dd>[Máy chủ trong nước — cần xác định khi triển khai]</dd><dt>Đầu mối BVDL</dt><dd>[Họ tên, chức vụ — cần cập nhật]</dd></dl></Card>
     </div>
   );
 }

@@ -100,7 +100,7 @@ function AddressInput({ form, center, id, value, onChange }: { form: FormInstanc
       onChange={(v: string) => { if (String(v).startsWith('sug#')) return; onChange?.(v); form.setFieldsValue({ locationConfirmed: false }); fetchSuggest(v); }}
       onInputKeyDown={(e) => { if (e.key === 'Enter' && opts.length === 0) { e.preventDefault(); void run(); } }}
       onBlur={() => void run()}>
-      <Input placeholder="Gõ để tìm, ví dụ: 10 Lương Thế Vinh, Hạc Thành, Thanh Hóa" />
+      <Input placeholder="Gõ để tìm, ví dụ: 10 Lương Thế Vinh, Trường Lâm, Thanh Hóa" />
     </AutoComplete>
   );
 }

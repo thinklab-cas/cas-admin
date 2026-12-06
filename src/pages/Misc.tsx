@@ -69,7 +69,7 @@ function Roles() {
         <Form form={form} layout="vertical" initialValues={{ scope: 'ALL' }}>
           <Form.Item name="name" label="Tên vai trò" rules={[{ required: true, message: 'Nhập tên vai trò' }]}><Input /></Form.Item>
           <Form.Item name="description" label="Mô tả"><Input /></Form.Item>
-          <Form.Item name="scope" label="Phạm vi dữ liệu"><Radio.Group options={[{ value: 'ALL', label: 'Toàn phường' }, { value: 'HAMLET', label: 'Chỉ tổ dân phố của tài khoản' }]} /></Form.Item>
+          <Form.Item name="scope" label="Phạm vi dữ liệu"><Radio.Group options={[{ value: 'ALL', label: 'Toàn xã' }, { value: 'HAMLET', label: 'Chỉ tổ dân phố của tài khoản' }]} /></Form.Item>
           <p className="hint">Sau khi thêm, chọn vai trò ở danh sách bên trái để tích các quyền.</p>
         </Form>
       </Drawer>
@@ -90,7 +90,7 @@ function Users() {
         { name: 'fullName', label: 'Họ và tên', required: true },
         { name: 'roleDefId', label: 'Vai trò', type: 'select', required: true, options: (roles.data?.items ?? []).map((r: any) => ({ value: r.id, label: r.name })), tableRender: (_v, r) => (r.role === 'SUPER_ADMIN' ? <Tag color="red">Quản trị kỹ thuật</Tag> : r.roleDef?.name ?? '—') },
         { name: 'hamletId', label: 'Tổ dân phố phụ trách', type: 'select', options: (hams.data?.items ?? []).map((h: any) => ({ value: h.id, label: h.name })), inTable: false, help: 'Bắt buộc với vai trò có phạm vi “tổ dân phố”', tableRender: (_v, r) => r.hamlet?.name ?? '—' },
-        { name: 'password', label: 'Mật khẩu', inTable: false, help: 'Tối thiểu 10 ký tự, có chữ hoa, chữ thường, chữ số. Khi sửa: để trống nếu không đổi.' },
+        { name: 'password', label: 'Mật khẩu', inTable: false, help: 'Tối thiểu 8 ký tự. Khi sửa: để trống nếu không đổi.' },
         { name: 'active', label: 'Đang hoạt động', type: 'switch' },
       ]} defaults={{ active: true }} />
   );

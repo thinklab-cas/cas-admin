@@ -126,7 +126,7 @@ function FeedbackDrawer({ id, onClose }: { id: number | null; onClose: () => voi
           </dl>
           <p style={{ lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{d.content}</p>
           {d.attachments.length ? <Image.PreviewGroup><Space wrap>{d.attachments.map((u: string) => <Image key={u} src={assetUrl(u)} width={86} height={66} style={{ objectFit: 'cover', borderRadius: 8 }} />)}</Space></Image.PreviewGroup> : null}
-          {d.police ? <div className="note" style={{ marginTop: 12 }}>Phản ánh lĩnh vực ANTT: chuyển Công an phường xử lý, UBND chỉ theo dõi kết quả.</div> : null}
+          {d.police ? <div className="note" style={{ marginTop: 12 }}>Phản ánh lĩnh vực ANTT: chuyển Công an xã xử lý, UBND chỉ theo dõi kết quả.</div> : null}
           <h3 style={{ marginTop: 18, fontSize: 13.5 }}>Tiến trình</h3>
           <div className="timeline">{steps.map((s, i) => <div key={s} className={i > step ? 'pend' : ''}><b>{s}</b><small>{i <= step ? (i === 0 ? fmt(d.createdAt) : 'Đã thực hiện') : 'Chưa thực hiện'}</small></div>)}</div>
           <h3 style={{ marginTop: 18, fontSize: 13.5 }}>Nhật ký xử lý</h3>

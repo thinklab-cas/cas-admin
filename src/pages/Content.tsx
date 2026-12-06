@@ -37,7 +37,7 @@ export const Hamlets = () => {
 };
 
 export const About = () => (
-  <CrudPage resource="directory" title="Giới thiệu phường — bộ máy" hint="Hiển thị ở mục “Giới thiệu phường” trên Mini App. Số liệu (dân số, diện tích…) và giới thiệu chung sửa tại Cài đặt → Cấu hình đơn vị."
+  <CrudPage resource="directory" title="Giới thiệu xã — bộ máy" hint="Hiển thị ở mục “Giới thiệu xã” trên Mini App. Số liệu (dân số, diện tích…) và giới thiệu chung sửa tại Cài đặt → Cấu hình đơn vị."
     fields={[{ name: 'title', label: 'Đơn vị / chức danh', required: true }, { name: 'holderName', label: 'Họ tên', inTable: false }, { name: 'phone', label: 'Số điện thoại', width: 140 }, { name: 'description', label: 'Mô tả', type: 'textarea' }, sort, enabled]} extraColumns={[placeholderCol]} />
 );
 export const Hotlines = () => (
@@ -51,7 +51,7 @@ export const Legal = () => (
 export const Culture = () => (
   <CrudPage resource="culture-sites" title="Văn hóa – Du lịch" modalWidth={700} hint="Di tích, công viên, lễ hội, sự kiện hiển thị trong mục Văn hóa – Du lịch."
     fields={[{ name: 'name', label: 'Tên', required: true }, { name: 'type', label: 'Loại', type: 'select', required: true, width: 120, options: ['Di tích', 'Công viên', 'Sự kiện', 'Điểm tham quan', 'Khác'].map((x) => ({ value: x, label: x })) },
-      { name: 'hamletId', label: 'Tổ dân phố', type: 'select', optionsFrom: { resource: 'hamlets' }, tableRender: (_v, r) => r.hamlet?.name ?? 'Toàn phường' }, { name: 'address', label: 'Địa chỉ', inTable: false }, { name: 'description', label: 'Mô tả', type: 'textarea', inTable: false }, { name: 'imageUrl', label: 'Ảnh', type: 'image', inTable: false }, sort, enabled]} extraColumns={[placeholderCol]} />
+      { name: 'hamletId', label: 'Tổ dân phố', type: 'select', optionsFrom: { resource: 'hamlets' }, tableRender: (_v, r) => r.hamlet?.name ?? 'Toàn xã' }, { name: 'address', label: 'Địa chỉ', inTable: false }, { name: 'description', label: 'Mô tả', type: 'textarea', inTable: false }, { name: 'imageUrl', label: 'Ảnh', type: 'image', inTable: false }, sort, enabled]} extraColumns={[placeholderCol]} />
 );
 
 // ---------- Tin tức ----------
@@ -101,7 +101,7 @@ export const MenuItems = () => (
 // ---------- Tính năng cũ (ẩn mặc định, bật lại được) ----------
 export const Faq = () => (
   <div>
-    <Alert type="info" showIcon style={{ marginBottom: 12 }} message="Tính năng của bản Công an số cũ, không nằm trong phạm vi Hạc Thành Số. Đang được bật lại bởi Quản trị kỹ thuật." />
+    <Alert type="info" showIcon style={{ marginBottom: 12 }} message="Tính năng của bản Công an số cũ, không nằm trong phạm vi Trường Lâm Số. Đang được bật lại bởi Quản trị kỹ thuật." />
     <Tabs items={[
       { key: 'faq', label: 'Câu hỏi & trả lời', children: <CrudPage resource="faqs" title="Câu hỏi & trả lời" fetchOnEdit modalWidth={800}
         fields={[{ name: 'categoryId', label: 'Lĩnh vực', type: 'select', required: true, optionsFrom: { resource: 'faq-categories' }, tableRender: (_v, r) => r.category?.name }, { name: 'question', label: 'Câu hỏi', required: true }, { name: 'answerHtml', label: 'Câu trả lời', type: 'rich', required: true }, sort, enabled]} extraColumns={[placeholderCol]} /> },
