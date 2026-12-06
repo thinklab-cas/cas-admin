@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Drawer, Form, Input, Select, Skeleton, Space, Switch, Table, Tabs, Tag, message } from 'antd';
+import { Alert, Button, Drawer, Form, Input, Popconfirm, Select, Skeleton, Space, Switch, Table, Tabs, Tag, Upload, message } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -121,6 +121,32 @@ export function Ratings() {
 }
 
 // ---------------- Cam kết ----------------
+const PLEDGE_FILE_MAX = 10 * 1024 * 1024;
+function PledgeFileCell({ row }: { row: any }) {
+  const qc = useQueryClient();
+  const can = useCan();
+  const [busy, setBusy] = useState(false);
+  const refresh = () => { qc.invalidateQueries({ queryKey: ['crud', 'pledge-templates'] }); qc.invalidateQueries({ queryKey: ['pledge-summary'] }); };
+  const upload = async (file: File) => {
+    if (!/.(pdf|docx)$/i.test(file.name)) { message.error('Chỉ nhận tệp PDF hoặc Word (.docx)'); return; }
+    if (file.size > PLEDGE_FILE_MAX) { message.error('Tệp quá lớn, tối đa 10MB'); return; }
+    setBusy(true);
+    try { const fd = new FormData(); fd.append('file', file); await api(`/admin/pledges/${row.id}/document`, { method: 'POST', form: fd }); message.success('Đã tải tệp lên'); refresh(); } catch (e) { showError(e); } finally { setBusy(false); }
+  };
+  const remove = async () => { try { await api(`/admin/pledges/${row.id}/document`, { method: 'DELETE' }); message.success('Đã gỡ tệp'); refresh(); } catch (e) { showError(e); } };
+  return (
+    <Space direction="vertical" size={4}>
+      {row.fileName ? <a href={assetUrl(row.fileUrl)} target="_blank" rel="noreferrer">{row.fileName}</a> : <span className="hint" style={{ margin: 0 }}>Chưa có tệp</span>}
+      {can('pledges', 'edit') ? (
+        <Space size={6}>
+          <Upload accept=".pdf,.docx" showUploadList={false} beforeUpload={(f) => { upload(f); return false; }}><Button size="small" loading={busy}>{row.fileName ? 'Thay tệp' : 'Tải PDF/Word'}</Button></Upload>
+          {row.fileName ? <Popconfirm title="Gỡ tệp cam kết này?" okText="Gỡ" cancelText="Hủy" onConfirm={remove}><Button size="small" danger>Gỡ</Button></Popconfirm> : null}
+        </Space>
+      ) : null}
+    </Space>
+  );
+}
+
 export function Pledges() {
   const can = useCan();
   const q = useQuery({ queryKey: ['pledge-summary'], queryFn: () => api<any>('/admin/pledges/summary') });
@@ -131,11 +157,11 @@ export function Pledges() {
       <div className="g4">{(q.data?.items ?? []).map((p: any) => (
         <Box key={p.id}><b>{p.title}</b><div className="hint" style={{ margin: '2px 0' }}>{p.audience}</div><div style={{ fontSize: 26, fontWeight: 800, marginTop: 6 }}>{p.signed.toLocaleString('vi')}</div><div className="hint" style={{ margin: 0 }}>bản đã ký</div>
           {can('pledges', 'export') ? <Button size="small" style={{ marginTop: 8 }} onClick={() => setSel(p)}>Xem danh sách</Button> : null}</Box>))}</div>
-      <Alert className="mt" type="success" showIcon style={{ margin: '14px 0' }} message="Bản cam kết chỉ gồm họ tên, địa chỉ, SĐT và chữ ký. Không thu số CCCD, không chụp ảnh khuôn mặt. Xem danh sách có ghi nhật ký." />
-      <CrudPage resource="pledge-templates" title="Mẫu cam kết" hint="Soạn nội dung các mẫu cam kết hiển thị trên Mini App."
-        fields={[{ name: 'title', label: 'Tên cam kết', required: true }, { name: 'audience', label: 'Đối tượng', placeholder: 'Hộ kinh doanh mặt phố…' }, { name: 'content', label: 'Nội dung cam kết', type: 'textarea', inTable: false }, { name: 'icon', label: 'Biểu tượng', inTable: false, help: 'store, sparkle, car, flame, pen' }, sort, enabled]} extraColumns={[placeholderCol]} />
+      <Alert className="mt" type="success" showIcon style={{ margin: '14px 0' }} message="Bản cam kết chỉ gồm họ tên, địa chỉ và chữ ký (lấy từ thông tin cá nhân của người dân). Không thu số CCCD, không chụp ảnh khuôn mặt. Xem danh sách có ghi nhật ký." />
+      <CrudPage resource="pledge-templates" title="Mẫu cam kết" hint="Soạn nội dung hoặc tải lên tệp PDF/Word (.docx, tối đa 10MB). Người dân đọc nội dung ngay trong Mini App trước khi ký."
+        fields={[{ name: 'title', label: 'Tên cam kết', required: true }, { name: 'audience', label: 'Đối tượng', placeholder: 'Hộ kinh doanh mặt phố…' }, { name: 'content', label: 'Nội dung cam kết', type: 'textarea', inTable: false }, { name: 'icon', label: 'Biểu tượng', inTable: false, help: 'store, sparkle, car, flame, pen' }, sort, enabled]} extraColumns={[{ title: 'Tệp cam kết', dataIndex: 'fileName', width: 220, render: (_v: unknown, r: any) => <PledgeFileCell row={r} /> }, placeholderCol]} />
       <Drawer open={!!sel} onClose={() => setSel(null)} title={sel?.title} width={560} destroyOnClose>
-        <Table size="small" rowKey="id" loading={sig.isLoading} dataSource={sig.data?.items} pagination={{ pageSize: 20 }} columns={[{ title: 'Họ tên', dataIndex: 'name' }, { title: 'Địa chỉ', dataIndex: 'address', ellipsis: true }, { title: 'SĐT', dataIndex: 'phone' },
+        <Table size="small" rowKey="id" loading={sig.isLoading} dataSource={sig.data?.items} pagination={{ pageSize: 20 }} columns={[{ title: 'Họ tên', dataIndex: 'name' }, { title: 'Địa chỉ', dataIndex: 'address', ellipsis: true },
           { title: 'Chữ ký', dataIndex: 'signature', render: (v) => (v ? <img src={assetUrl(v)} alt="chữ ký" style={{ height: 28 }} /> : '—') }, { title: 'Ngày', dataIndex: 'createdAt', render: (v) => dayjs(v).format('DD/MM/YYYY') }]} />
       </Drawer>
     </div>

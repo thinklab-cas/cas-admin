@@ -120,7 +120,7 @@ function FeedbackDrawer({ id, onClose }: { id: number | null; onClose: () => voi
           <dl className="kv">
             <dt>Lĩnh vực</dt><dd>{d.category ? <span className="pill" style={{ background: `${d.category.color}1a`, color: d.category.color }}>{d.category.name}</span> : '—'} <span className="hint">· hạn xử lý {d.slaDays} ngày</span></dd>
             <dt>Tổ dân phố</dt><dd>{d.hamlet || '—'}</dd>
-            <dt>Người gửi</dt><dd>{d.submitter.anonymous ? 'Ẩn danh' : <>{d.submitter.fullName || '(không để lại tên)'} · {d.submitter.phone || 'không có SĐT'}{d.submitter.phoneMasked ? <span className="hint"> (SĐT được che — chỉ người có quyền Duyệt/Phân công xem đủ)</span> : null}</>}</dd>
+            <dt>Người gửi</dt><dd>{d.submitter.anonymous ? 'Ẩn danh' : <>{d.submitter.fullName || '(không để lại tên)'}{d.submitter.birthDate ? ` · sinh ${dayjs(d.submitter.birthDate).format('DD/MM/YYYY')}` : ''}{d.submitter.address ? ` · ${d.submitter.address}` : ''}{d.submitter.phone ? ` · ${d.submitter.phone}` : ''}{d.submitter.phoneMasked ? <span className="hint"> (SĐT được che — chỉ người có quyền Duyệt/Phân công xem đủ)</span> : null}</>}</dd>
             <dt>Hạn xử lý</dt><dd>{['REPLIED', 'CLOSED'].includes(d.status) ? 'Đã xong' : dayjs(d.dueAt).format('DD/MM/YYYY HH:mm')}</dd>
             <dt>Địa điểm</dt><dd>{d.location || '—'}</dd>
           </dl>
